@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container-fluid px-4 py-1">
+    <!-- Judul & Subjudul Halaman -->
+    <div class="text-center mb-2">
+        <h4 class="fw-bold text-success mb-0"><i class="fa-solid fa-circle-info me-2"></i> Karakteristik Hama dan Penyakit</h4>
+        <p class="text-muted small mb-0" style="font-size: 0.85rem;">Karakteristik visual dari setiap kategori yang dideteksi oleh model AI.</p>
+    </div>
+
+    <!-- Grid Kartu Informasi Kelas -->
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3">
+        {% for item in info_kelas %}
+        <div class="col">
+            <div class="card h-100 shadow-sm border-0 rounded-4 overflow-hidden">
+                <!-- Header Gambar -->
+                <div class="position-relative bg-secondary" style="height: 180px;">
+                    <div class="position-absolute top-0 start-0 m-2 z-1">
+                        <span class="badge {% if item.kategori == 'Normal' %}bg-success{% elif item.kategori == 'Penyakit' %}bg-danger{% else %}bg-warning text-dark{% endif %} px-2 py-1 fw-semibold shadow-sm" style="font-size: 0.75rem;">
+                            {{ item.kategori }}
+                        </span>
+                    </div>
+                    <img src="{{ url_for('static', filename='img/' + item.gambar) }}"
+                         class="w-100 h-100 object-fit-cover"
+                         style="object-position: {{ item.posisi }};"
+                         alt="{{ item.nama }}">
+                </div>
+
+                <!-- Bagian Konten Teks Kartu -->
+                <div class="card-body px-3 py-2 d-flex flex-column">
+                    <h5 class="fw-bold text-dark mb-0" style="font-size: 1.05rem;">{{ item.nama }}</h5>
+                    <p class="text-muted fst-italic mb-1" style="font-size: 0.8rem;">({{ item.nama_ilmiah }})</p>
+
+                    <!-- Ukuran huruf judul kecil "Ciri-Ciri Utama" -->
+                    <h6 class="fw-bold text-success text-uppercase mb-1" style="font-size: 0.78rem; letter-spacing: 0.5px;">Ciri-Ciri Utama:</h6>
+
+                    <!-- Ukuran huruf teks poin ciri-ciri diperbesar menjadi 0.82rem -->
+                    <ul class="list-unstyled mb-0 text-secondary" style="font-size: 0.82rem;">
+                        {% for ciri in item.ciri %}
+                            <li class="mb-1.5 d-flex align-items-start">
+                                <i class="fa-solid fa-circle text-success me-2 mt-1.5" style="font-size: 4.5px;"></i>
+                                <span style="line-height: 1.35;">{{ ciri }}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

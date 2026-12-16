@@ -1,0 +1,598 @@
+{% extends "base.html" %} {% block content %} {% set ada_hasil = result_image or
+result_video %} {% set level = error_level or 'danger' %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card shadow border-0 rounded-4">
+      <div
+        class="card-body {% if ada_hasil %}p-3 p-md-4{% else %}p-4 p-md-5{% endif %}"
+      >
+        <!-- Pesan dari server: error (merah) atau peringatan (kuning) -->
+        {% if error %}
+        <div
+          class="alert alert-{{ level }} d-flex align-items-start gap-2 mb-3"
+          role="alert"
+        >
+          <i
+            class="fa-solid {% if level == 'warning' %}fa-circle-info{% else %}fa-triangle-exclamation{% endif %} mt-1"
+          ></i>
+          <div>{{ error }}</div>
+        </div>
+        {% endif %}
+
+        <!-- Form unggah: disembunyikan saat hasil ditampilkan -->
+        <div {% if ada_hasil %}class="d-none" {% endif %}>
+          <h2 class="text-center fw-bold text-success mb-2">
+            Deteksi Kondisi Buah Kakao
+          </h2>
+          <p class="text-center text-muted mb-4 small">
+            Pilih metode unggah foto, gunakan kamera langsung, atau unggah
+            video.
+          </p>
+
+          <!-- Pesan dari JavaScript (pengganti alert bawaan browser) -->
+          <div id="pesanJs"></div>
+
+          <!-- Tab Menu -->
+          <ul
+            class="nav nav-pills nav-fill mb-4 bg-light p-1 rounded-pill"
+            id="pills-tab"
+            role="tablist"
+          >
+            <li class="nav-item" role="presentation">
+              <button
+                class="nav-link {% if active_tab != 'video' %}active{% endif %} rounded-pill fw-semibold"
+                id="tab-upload"
+                data-bs-toggle="pill"
+                data-bs-target="#pane-upload"
+                type="button"
+              >
+                <i class="fa-solid fa-upload me-2"></i> Unggah File
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button
+                class="nav-link rounded-pill fw-semibold"
+                id="tab-camera"
+                data-bs-toggle="pill"
+                data-bs-target="#pane-camera"
+                type="button"
+                onclick="startCamera()"
+              >
+                <i class="fa-solid fa-camera me-2"></i> Kamera Langsung
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button
+                class="nav-link {% if active_tab == 'video' %}active{% endif %} rounded-pill fw-semibold"
+                id="tab-video"
+                data-bs-toggle="pill"
+                data-bs-target="#pane-video"
+                type="button"
+              >
+                <i class="fa-solid fa-film me-2"></i> Unggah Video
+              </button>
+            </li>
+          </ul>
+
+          <div class="tab-content" id="pills-tabContent">
+            <!-- Upload File Pane -->
+            <div
+              class="tab-pane fade {% if active_tab != 'video' %}show active{% endif %}"
+              id="pane-upload"
+            >
+              <form
+                id="imageForm"
+                method="POST"
+                enctype="multipart/form-data"
+                action="{{ url_for('predict') }}"
+              >
+                <div class="mb-3">
+                  <label
+                    for="file"
+                    class="form-label fw-semibold text-secondary"
+                    >Pilih Gambar Kakao:</label
+                  >
+                  <input
+                    class="form-control form-control-lg"
+                    type="file"
+                    name="file"
+                    id="file"
+                    accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                    required
+                  />
+                </div>
+                <div class="d-flex gap-2">
+                  <button
+                    type="submit"
+                    id="imageSubmit"
+                    class="btn btn-success flex-grow-1 py-3 fw-bold shadow-sm"
+                  >
+                    <i class="fa-solid fa-magnifying-glass-chart me-2"></i>
+                    Proses Deteksi Gambar
+                  </button>
+                  <a
+                    href="{{ url_for('predict') }}"
+                    class="btn btn-outline-secondary py-3 px-4 fw-bold"
+                    title="Muat ulang halaman dan bersihkan form"
+                  >
+                    <i class="fa-solid fa-rotate-right me-1"></i> Refresh
+                  </a>
+                </div>
+              </form>
+            </div>
+
+            <!-- Camera Pane -->
+            <div class="tab-pane fade text-center" id="pane-camera">
+              <div class="position-relative d-inline-block w-100 mb-3">
+                <video
+                  id="videoElement"
+                  class="w-100 rounded-3 bg-dark shadow-sm"
+                  autoplay
+                  playsinline
+                  style="max-height: 400px; object-fit: cover"
+                ></video>
+                <img
+                  id="previewFoto"
+                  class="w-100 rounded-3 shadow-sm d-none"
+                  style="max-height: 400px; object-fit: cover"
+                  alt="Pratinjau foto yang diambil"
+                />
+                <canvas id="canvasElement" class="d-none"></canvas>
+              </div>
+
+              <!-- Tombol sebelum foto diambil -->
+              <div id="aksiAmbil">
+                <div class="d-flex gap-2">
+                  <button
+                    type="button"
+                    id="snapButton"
+                    class="btn btn-danger flex-grow-1 py-3 fw-bold shadow-sm"
+                    onclick="takeSnapshot()"
+                  >
+                    <i class="fa-solid fa-camera me-2"></i> Ambil Foto
+                  </button>
+                  <a
+                    href="{{ url_for('predict') }}"
+                    class="btn btn-outline-secondary py-3 px-4 fw-bold"
+                    title="Muat ulang halaman dan bersihkan form"
+                  >
+                    <i class="fa-solid fa-rotate-right me-1"></i> Refresh
+                  </a>
+                </div>
+              </div>
+
+              <!-- Tombol setelah foto diambil (pratinjau) -->
+              <div id="aksiPratinjau" class="d-none">
+                <p class="small text-muted mb-2">
+                  Pastikan foto fokus, terang, dan buah terlihat jelas.
+                </p>
+                <div class="d-flex gap-2">
+                  <button
+                    type="button"
+                    id="useButton"
+                    class="btn btn-success flex-grow-1 py-3 fw-bold shadow-sm"
+                    onclick="gunakanFoto()"
+                  >
+                    <i class="fa-solid fa-magnifying-glass-chart me-2"></i>
+                    Gunakan Foto &amp; Deteksi
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-outline-secondary py-3 px-4 fw-bold"
+                    onclick="ulangiFoto()"
+                  >
+                    <i class="fa-solid fa-camera-rotate me-1"></i> Ulangi
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Video Pane -->
+            <div
+              class="tab-pane fade {% if active_tab == 'video' %}show active{% endif %}"
+              id="pane-video"
+            >
+              <form
+                id="videoForm"
+                method="POST"
+                enctype="multipart/form-data"
+                action="{{ url_for('predict_video') }}"
+              >
+                <div class="mb-3">
+                  <label
+                    for="video"
+                    class="form-label fw-semibold text-secondary"
+                    >Pilih Video Kakao:</label
+                  >
+                  <input
+                    class="form-control form-control-lg"
+                    type="file"
+                    name="video"
+                    id="video"
+                    accept=".mp4,video/mp4"
+                    required
+                  />
+                </div>
+                <div class="d-flex gap-2">
+                  <button
+                    type="submit"
+                    id="videoSubmit"
+                    class="btn btn-success flex-grow-1 py-3 fw-bold shadow-sm"
+                  >
+                    <i class="fa-solid fa-film me-2"></i> Proses Deteksi Video
+                  </button>
+                  <a
+                    href="{{ url_for('predict') }}"
+                    class="btn btn-outline-secondary py-3 px-4 fw-bold"
+                    title="Muat ulang halaman dan bersihkan form"
+                  >
+                    <i class="fa-solid fa-rotate-right me-1"></i> Refresh
+                  </a>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hasil Deteksi -->
+        {% if ada_hasil %}
+        <div>
+          <div
+            class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"
+          >
+            <h4 class="fw-bold text-dark mb-0">
+              <i class="fa-solid fa-square-poll-vertical text-success me-2"></i>
+              Hasil Deteksi Model
+            </h4>
+            <a
+              href="{{ url_for('predict') }}"
+              class="btn btn-outline-success btn-sm"
+            >
+              <i class="fa-solid fa-rotate-right me-1"></i> Analisis Lainnya
+            </a>
+          </div>
+
+          <div class="row g-3 align-items-center mb-3">
+            <!-- Kolom kiri: gambar / video hasil -->
+            <div class="col-md-6 text-center">
+              {% if result_video %}
+              <video
+                src="{{ result_video }}"
+                class="w-100 rounded-4 shadow border"
+                style="max-height: 340px"
+                controls
+                playsinline
+              ></video>
+              {% if video_info %}
+              <p class="text-muted small mt-2 mb-0">
+                Durasi {{ video_info.durasi_detik }} dtk · {{
+                video_info.frame_dianalisis }} frame dianalisis (± {{
+                video_info.fps_sampel }} frame/detik)
+              </p>
+              {% endif %}
+              <a
+                href="{{ result_video }}"
+                download
+                class="btn btn-outline-success btn-sm mt-2"
+              >
+                <i class="fa-solid fa-download me-1"></i> Unduh Video Hasil
+              </a>
+              {% else %}
+              <img
+                src="{{ result_image }}"
+                class="img-fluid rounded-4 shadow border"
+                style="max-height: 340px"
+                alt="Hasil deteksi kondisi buah kakao"
+              />
+              {% endif %}
+            </div>
+
+            <!-- Kolom kanan: informasi deteksi -->
+            <div class="col-md-6 text-start">
+              <div class="card bg-light border-0 p-3">
+                {% if total_objects is defined and total_objects is not none %}
+                <p class="mb-2 fw-semibold text-dark">
+                  {% if result_video %}Objek terbanyak dalam satu frame{% else
+                  %}Jumlah objek terdeteksi{% endif %}:
+                  <span class="badge bg-success fs-6">{{ total_objects }}</span>
+                </p>
+                {% endif %}
+                <h6 class="fw-bold text-success mb-2">
+                  Objek Teridentifikasi:
+                </h6>
+
+                {% if ringkasan %} {% if result_video %}
+                <ul class="list-group list-group-flush bg-transparent">
+                  {% for r in ringkasan %}
+                  <li
+                    class="list-group-item bg-transparent py-2 d-flex align-items-center gap-2"
+                  >
+                    <i
+                      class="fa-solid fa-circle-check text-success"
+                      aria-hidden="true"
+                    ></i>
+                    <span class="fw-semibold text-dark">{{ r.label }}</span>
+                  </li>
+                  {% endfor %}
+                </ul>
+                {% else %}
+                <ul class="list-group list-group-flush bg-transparent">
+                  {% for d in daftar_deteksi %}
+                  <li
+                    class="list-group-item bg-transparent py-2 d-flex align-items-center gap-2"
+                  >
+                    <i
+                      class="fa-solid fa-circle-check text-success"
+                      aria-hidden="true"
+                    ></i>
+                    <span class="fw-semibold text-dark"
+                      >{{ d.label }} ({{ d.confidence }}%)</span
+                    >
+                  </li>
+                  {% endfor %}
+                </ul>
+                {% endif %} {% else %}
+                <p class="fw-semibold text-dark mb-1">
+                  Tidak ada objek terdeteksi.
+                </p>
+                <p class="text-muted small mb-2">
+                  Ini <strong>tidak berarti buah sehat</strong>. Model tidak
+                  menemukan objek dengan skor kepercayaan ≥ {{ confidence_pct
+                  }}%. Coba foto ulang:
+                </p>
+                <ul class="text-muted small mb-0 ps-3">
+                  <li>
+                    Dekatkan kamera (sekitar 20–50 cm) agar buah memenuhi
+                    bingkai.
+                  </li>
+                  <li>Pastikan fokus tajam dan pencahayaan cukup.</li>
+                  <li>Hindari bayangan dan latar yang terlalu ramai.</li>
+                </ul>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          <!-- Saran Pengendalian: dilipat agar halaman ringkas -->
+          {% if recommendations %}
+          <div class="text-start">
+            <button
+              class="btn btn-success fw-bold w-100 py-2"
+              type="button"
+              data-bs-toggle="collapse"
+              data-bs-target="#saranPengendalian"
+              aria-expanded="false"
+              aria-controls="saranPengendalian"
+            >
+              <i class="fa-solid fa-clipboard-list me-2"></i> Lihat Saran
+              Pengendalian
+            </button>
+
+            <div class="collapse mt-3" id="saranPengendalian">
+              {% for rec in recommendations %}
+              <div class="card border-0 shadow-sm mb-3 rounded-4 bg-light">
+                <div class="card-body p-4">
+                  <h5 class="fw-bold text-success mb-3">
+                    Penanganan untuk Kelas: {{ rec.class_name }}
+                  </h5>
+                  <ul class="mb-0 ps-3">
+                    {% for saran in rec.saran %}
+                    <li class="text-secondary small mb-2">{{ saran }}</li>
+                    {% endfor %}
+                  </ul>
+                </div>
+              </div>
+              {% endfor %}
+              <p
+                class="text-muted text-center mt-3 mb-1"
+                style="font-size: 0.8rem"
+              >
+                <i class="fa-solid fa-book me-1"></i> Sumber: {{ sumber_saran }}
+              </p>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ---------- Pesan inline (pengganti alert bawaan browser) ----------
+  function tampilPesan(teks, tipe) {
+      const box = document.getElementById('pesanJs');
+      if (!box) return;
+      box.innerHTML = '';
+      const div = document.createElement('div');
+      div.className = 'alert alert-' + (tipe || 'danger') + ' alert-dismissible mb-3';
+      div.setAttribute('role', 'alert');
+      div.textContent = teks;
+      const tutup = document.createElement('button');
+      tutup.type = 'button';
+      tutup.className = 'btn-close';
+      tutup.setAttribute('data-bs-dismiss', 'alert');
+      tutup.setAttribute('aria-label', 'Tutup');
+      div.appendChild(tutup);
+      box.appendChild(div);
+  }
+
+  // ---------- Indikator loading untuk semua tombol proses ----------
+  function aktifkanLoading(btn, teks) {
+      if (!btn) return;
+      if (!btn.dataset.htmlAsli) btn.dataset.htmlAsli = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> ' + teks;
+  }
+
+  function pulihkanTombol(id) {
+      const btn = document.getElementById(id);
+      if (btn && btn.dataset.htmlAsli) {
+          btn.disabled = false;
+          btn.innerHTML = btn.dataset.htmlAsli;
+      }
+  }
+
+  // ---------- Kamera ----------
+  let videoStream = null;
+  let fotoTerakhir = null;
+  const video = document.getElementById('videoElement');
+  const canvas = document.getElementById('canvasElement');
+  const preview = document.getElementById('previewFoto');
+  const aksiAmbil = document.getElementById('aksiAmbil');
+  const aksiPratinjau = document.getElementById('aksiPratinjau');
+
+  function pesanKamera(err) {
+      switch (err && err.name) {
+          case 'NotAllowedError':
+              return 'Izin kamera ditolak. Aktifkan izin kamera pada pengaturan browser, lalu coba lagi.';
+          case 'NotFoundError':
+              return 'Kamera tidak ditemukan pada perangkat ini.';
+          case 'NotReadableError':
+              return 'Kamera sedang dipakai aplikasi lain. Tutup aplikasi tersebut lalu coba lagi.';
+          default:
+              return 'Gagal mengakses kamera perangkat.';
+      }
+  }
+
+  function tampilkanPratinjau(aktif) {
+      preview.classList.toggle('d-none', !aktif);
+      video.classList.toggle('d-none', aktif);
+      aksiPratinjau.classList.toggle('d-none', !aktif);
+      aksiAmbil.classList.toggle('d-none', aktif);
+      if (!aktif) {
+          preview.removeAttribute('src');
+          fotoTerakhir = null;
+      }
+  }
+
+  function stopCamera() {
+      if (videoStream) {
+          videoStream.getTracks().forEach(track => track.stop());
+          videoStream = null;
+          video.srcObject = null;
+      }
+  }
+
+  function startCamera() {
+      if (videoStream) return;  // kamera sudah aktif; jangan membuka stream kedua
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+          tampilPesan(window.isSecureContext
+              ? 'Perangkat Anda tidak mendukung akses kamera langsung.'
+              : 'Kamera langsung hanya dapat dipakai lewat HTTPS atau localhost. ' +
+                "Gunakan tab 'Unggah File' (di HP tombolnya bisa membuka kamera), atau akses aplikasi lewat HTTPS.");
+          return;
+      }
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+          .then(stream => {
+              videoStream = stream;
+              video.srcObject = stream;
+          })
+          .catch(err => tampilPesan(pesanKamera(err)));
+  }
+
+  function takeSnapshot() {
+      if (!videoStream) {
+          tampilPesan('Kamera belum aktif. Izinkan akses kamera terlebih dahulu.');
+          return;
+      }
+      if (!video.videoWidth || !video.videoHeight) {
+          tampilPesan('Kamera masih menyiapkan gambar. Tunggu sebentar lalu coba lagi.', 'warning');
+          return;
+      }
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      fotoTerakhir = canvas.toDataURL('image/jpeg', 0.92);
+      preview.src = fotoTerakhir;
+      tampilkanPratinjau(true);   // kamera tetap menyala agar "Ulangi" langsung siap
+  }
+
+  function ulangiFoto() {
+      tampilkanPratinjau(false);
+      if (!videoStream) startCamera();
+  }
+
+  function gunakanFoto() {
+      if (!fotoTerakhir) return;
+      aktifkanLoading(document.getElementById('useButton'), 'Mendeteksi...');
+      stopCamera();
+
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = "{{ url_for('predict') }}";
+
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'image_data';
+      input.value = fotoTerakhir;
+
+      form.appendChild(input);
+      document.body.appendChild(form);
+      form.submit();
+  }
+
+  // Matikan kamera saat pengguna berpindah tab agar lampu/kamera tidak menyala terus.
+  document.getElementById('tab-camera').addEventListener('hidden.bs.tab', function () {
+      stopCamera();
+      tampilkanPratinjau(false);
+  });
+  window.addEventListener('pagehide', stopCamera);
+
+  // ---------- Gambar: cek ukuran di browser sebelum upload ----------
+  const MAX_IMAGE_MB = {{ max_image_mb }};
+  const imageInput = document.getElementById('file');
+  imageInput.addEventListener('change', function () {
+      const f = this.files[0];
+      if (f && f.size > MAX_IMAGE_MB * 1024 * 1024) {
+          tampilPesan('Ukuran gambar ' + (f.size / 1048576).toFixed(1) + ' MB. Maksimal ' + MAX_IMAGE_MB + ' MB.');
+          imageInput.value = '';
+      }
+  });
+
+  // ---------- Video: cek format, ukuran, dan durasi di browser sebelum upload ----------
+  const MAX_VIDEO_SECONDS = {{ max_video_seconds }};
+  const MAX_VIDEO_MB = {{ max_video_mb }};
+  const videoInput = document.getElementById('video');
+  videoInput.addEventListener('change', function () {
+      const f = this.files[0];
+      if (!f) return;
+      if (!f.name.toLowerCase().endsWith('.mp4')) {
+          tampilPesan('Format video tidak didukung. Gunakan MP4.');
+          videoInput.value = '';
+          return;
+      }
+      if (f.size > MAX_VIDEO_MB * 1024 * 1024) {
+          tampilPesan('Ukuran video ' + (f.size / 1048576).toFixed(1) + ' MB. Maksimal ' + MAX_VIDEO_MB + ' MB.');
+          videoInput.value = '';
+          return;
+      }
+      const probe = document.createElement('video');
+      probe.preload = 'metadata';
+      probe.onloadedmetadata = () => {
+          URL.revokeObjectURL(probe.src);
+          if (probe.duration > MAX_VIDEO_SECONDS) {
+              tampilPesan('Video terlalu panjang (' + Math.round(probe.duration) +
+                  ' detik). Maksimal ' + MAX_VIDEO_SECONDS + ' detik.');
+              videoInput.value = '';
+          }
+      };
+      probe.src = URL.createObjectURL(f);
+  });
+
+  // ---------- Loading saat form dikirim ----------
+  document.getElementById('imageForm').addEventListener('submit', function () {
+      aktifkanLoading(document.getElementById('imageSubmit'), 'Mendeteksi gambar...');
+  });
+  document.getElementById('videoForm').addEventListener('submit', function () {
+      aktifkanLoading(document.getElementById('videoSubmit'), 'Menganalisis video...');
+  });
+
+  // Tombol Back/Forward browser memulihkan halaman dari cache; pulihkan juga tombolnya.
+  window.addEventListener('pageshow', function () {
+      ['imageSubmit', 'videoSubmit', 'useButton'].forEach(pulihkanTombol);
+  });
+</script>
+{% endblock %}

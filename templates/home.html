@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row align-items-center py-5">
+    <div class="col-lg-6 mb-4 mb-lg-0 text-center text-lg-start">
+        <span class="badge bg-success-subtle text-success px-3 py-2 rounded-pill fw-semibold mb-3">Teknologi Computer Vision YOLOv8</span>
+        <h1 class="display-5 fw-bold text-dark mb-3">PENERAPAN ALGORITMA YOU ONLY LOOK ONCE VERSI 8 (YOLOv8) UNTUK DETEKSI DAN KLASIFIKASI HAMA SERTA PENYAKIT PADA BUAH KAKAO</h1>
+        <div class="d-grid gap-2 d-sm-flex justify-content-sm-center justify-content-lg-start">
+            <a href="{{ url_for('predict') }}" class="btn btn-success btn-lg px-4 gap-3 fw-semibold shadow">
+                <i class="fa-solid fa-camera me-2"></i> Mulai Klasifikasi Sekarang
+            </a>
+            <a href="{{ url_for('info') }}" class="btn btn-outline-secondary btn-lg px-4 fw-semibold">
+                Pelajari Kelas Hama
+            </a>
+        </div>
+    </div>
+    <div class="col-lg-6 text-center">
+        <!-- Bingkai Putih Estetik untuk Gambar -->
+        <div class="p-3 bg-white rounded-4 shadow-sm border d-inline-block">
+            <img src="{{ url_for('static', filename='img/bg.avif') }}" alt="Buah Kakao" class="img-fluid rounded-3" style="max-height: 420px; width: auto; object-fit: cover;">
+        </div>
+    </div>
+</div>
+{% endblock %}
